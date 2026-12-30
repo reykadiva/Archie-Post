@@ -1,0 +1,26 @@
+{
+  "name": "archie-post",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ArkPrem posting console: manual, non-headless browser posting for Facebook, X, Threads",
+  "main": "start.js",
+  "scripts": {
+    "start": "node start.js",
+    "plan": "node start.js --plan",
+    "preview": "node start.js --menu-preview",
+    "check": "node lib/selfcheck.js",
+    "import": "node tools/import-content.js",
+    "daemon": "node daemon.js",
+    "daemon:dry": "node daemon.js --dry",
+    "login": "node tools/auto.js --login",
+    "images": "node lib/image-tool.js",
+    "help": "node lib/image-tool.js --help"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.10.0",
+    "readline-sync": "^1.4.10"
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "browser": {
+    "executablePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "windowWidth": 1440,
+    "windowHeight": 900,
+    "keepOpenOnError": true
+  },
+  "posting": {
+    "confirmBeforePost": true,
+    "openPreview": true,
+    "typeDelayMs": [
+      12,
+      38
+    ],
+    "lineDelayMs": [
+      60,
+      180
+    ],
+    "submitWaitMs": 25000,
+    "verifyTimeoutMs": 20000,
+    "loginHeadless": true,
+    "keepDiagnostics": 20
+  },
+  "boot": {
+    "animate": true,
+    "sessionCacheMinutes": 0
+  },
+  "platforms": {
+    "facebook": {
+      "enabled": true,
+      "label": "Facebook",
+      "targets": [
+        {
+          "name": "Profil pribadi (Chiro)",
+          "type": "profile",
+          "url": "https://www.facebook.com/profile.php?id=100071118414105"
+        },
+        {
+          "name": "Grup JUAL BELI APK PREMIUM",
+          "type": "group",
+          "url": "https://www.facebook.com/groups/1006615031269730/"
+        },
+        {
+          "name": "Grup JUAL APLIKASI PREMIUM MURAH",
+          "type": "group",
+          "url": "https://www.facebook.com/groups/1517162116210061/"
+        },
+        {
+          "name": "Grup APLIKASI PREMIUM MURAH",
+          "type": "group",
+          "url": "https://www.facebook.com/groups/1033477922273406/"
+        },
+        {
+          "name": "Grup KEBUTUHAN SOSMED & TOP UP GAME",
+          "type": "group",
+          "url": "https://www.facebook.com/groups/2154017361875083/"
+        }
+      ]
+    },
+    "x": {
+      "enabled": true,
+      "label": "X / Twitter",
+      "url": "https://x.com/compose/post"
+    },
+    "threads": {
+      "enabled": true,
+      "label": "Threads",
+      "url": "https://www.threads.com/",
+      "topic": "zona uang",
+      "topicRequired": true
+    }
+  },
+  "imageSets": {
+    "default": [
+      "images/template/01-homepage.jpg"
+    ]
+  },
+  "services": {
+    "slotMinutes": 60,
+    "cooldownMinutes": 60,
+    "anchorHour": 7,
+    "list": [
+      {
+        "id": "aplikasi-premium",
+        "label": "Aplikasi Premium",
+        "audiences": [
+          "reseller",
+          "buyer"
+        ],
+        "alternate": true,
+        "imageDir": "images/aplikasi-premium",
+        "hashtags": "#youtubepremium #capcut #capcutpro #capcutstandar #capcutpremium #canvapremium #canvaindonesia #capcutindonesia #alightmotionindonesia #amprem #aplikasipremium #indonesia #aplikasiedit #geminipro #geminiindonesia #tokodigital"
+      },
+      {
+        "id": "topup-game",
+        "label": "Top Up Game",
+        "audiences": [
+          "umum"
+        ],
+        "alternate": false,
+        "imageDir": "images/topup-game",
+        "hashtags": "#topupgame #topupdiamond #mobilelegends #freefire #pubgmobile #genshinimpact #valorantindonesia #topupmurah #topupotomatis #arkprem"
+      },
+      {
+        "id": "bot-wa-telegram",
+        "label": "Bot WA & Telegram",
+        "audiences": [
+          "umum"
+        ],
+        "alternate": false,
+        "imageDir": "images/bot-wa-telegram",
+        "hashtags": "#botwa #bottelegram #chatbot #autoreply #csotomatis #otomasichat #jualanonline #bisotomatis #arkprem"
+      },
+      {
+        "id": "sosmed-booster",
+        "label": "Sosmed Booster",
+        "audiences": [
+          "umum"
+        ],
+        "alternate": false,
+        "imageDir": "images/sosmed-booster",
+        "hashtags": "#sosmedbooster #jasafollowers #jasalikes #jasaview #boostengagement #jasasosmed #sosmedmurah #naikkanfollowers #arkprem"
+      }
+    ]
+  },
+  "daemon": {
+    "headless": true,
+    "graceMinutes": 50,
+    "platforms": [
+      "facebook",
+      "threads"
+    ],
+    "facebookTypes": [
+      "profile"
+    ],
+    "retryLimit": 3,
+    "restMinutes": 120
+  }
+}

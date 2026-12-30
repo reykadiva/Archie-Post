@@ -1,0 +1,22 @@
+// Layanan: Bot WA & Telegram
+// 15 blok di bawah ## facebook, 15 di bawah ## x, 15 di bawah ## threads.
+// Tiap blok dipisah satu baris berisi --- saja.
+// Baris berawalan // diabaikan, contoh di bawah aman ditinggal.
+// Cek: node tools/import-content.js bot-wa-telegram
+//
+// contoh bentuk satu blok:
+// Balas chat satu-satu sampai tengah malam? Bot bisa gantiin itu.
+//
+// Bot WA & Telegram di arkprem.web.id: auto balas, kirim katalog, catat order, jalan 24 jam.
+//
+// Mau lihat demonya? Kunjungi arkprem.web.id atau chat WA Admin.
+// #botwa #bottelegram #autoreply #jualanonline #arkprem
+// ---
+//
+// Batas: x 280 karakter, threads 500, facebook 1300.
+
+## facebook
+
+## x
+
+## threads

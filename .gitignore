@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Sesi browser & kredensial (JANGAN pernah di-commit)
+profiles/
+.env
+.env.*
+!.env.example
+
+# State & observability runtime
+data/
+logs/
+diagnostics/
+tools/*.png
+tools/screen-*.txt
+*.tmp
+
+# Tooling agent internal (path mesin spesifik, bukan bagian aplikasi)
+.agents/
+.skills/
+AGENTS.md
+SKILLS.md

@@ -1,0 +1,22 @@
+// Layanan: Top Up Game
+// 15 blok di bawah ## facebook, 15 di bawah ## x, 15 di bawah ## threads.
+// Tiap blok dipisah satu baris berisi --- saja.
+// Baris berawalan // diabaikan, contoh di bawah aman ditinggal.
+// Cek: node tools/import-content.js topup-game
+//
+// contoh bentuk satu blok:
+// Diamond habis pas mau push rank? Isi sekarang, masuk hitungan detik.
+//
+// Proses top up di arkprem.web.id otomatis 24 jam, tinggal pilih game, isi ID, bayar QRIS.
+//
+// Order sekarang di arkprem.web.id atau chat WA Admin.
+// #topupgame #diamondml #freefire #pubgmobile #genshinimpact
+// ---
+//
+// Batas: x 280 karakter, threads 500, facebook 1300.
+
+## facebook
+
+## x
+
+## threads

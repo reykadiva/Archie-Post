@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1500px; height: 900px; overflow: hidden; }
+  body {
+    position: relative;
+    background: #0a0b0d;
+    color: #f4ede0;
+    font-family: 'Segoe UI', 'Inter', Arial, sans-serif;
+  }
+  .bg-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.026) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .glow {
+    position: absolute; width: 1100px; height: 700px; border-radius: 50%;
+    right: -360px; top: -360px;
+    background: radial-gradient(circle, rgba(245,166,35,.13) 0%, transparent 62%);
+  }
+  .top-line {
+    position: absolute; left: 0; top: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, #f5a623 0%, rgba(245,166,35,.25) 42%, transparent 80%);
+  }
+  .eyebrow {
+    position: absolute; left: 64px; top: 44px;
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    font-size: 13px; font-weight: 600; letter-spacing: 3px; color: #f5a623;
+  }
+  .title { position: absolute; left: 61px; top: 66px; font-size: 40px; font-weight: 750; letter-spacing: -0.8px; color: #f4ede0; }
+  .title span { color: #8b9099; font-weight: 500; }
+  .topmeta {
+    position: absolute; right: 64px; top: 52px; text-align: right;
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: #6e747c; letter-spacing: .6px;
+  }
+  .topmeta b { color: #a7adb6; font-weight: 600; }
+
+  .card {
+    position: absolute;
+    background: linear-gradient(180deg, #13151a 0%, #101216 100%);
+    border: 1px solid #23272f;
+    border-radius: 20px;
+    padding: 20px 24px 18px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.42);
+  }
+  .card::before {
+    content: ''; position: absolute; left: 24px; right: 24px; top: -1px; height: 2px;
+    background: linear-gradient(90deg, rgba(245,166,35,.8), rgba(245,166,35,0));
+    border-radius: 2px;
+  }
+  .num {
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 2.2px; color: #f5a623;
+    margin-bottom: 5px;
+  }
+  .h { font-size: 20px; font-weight: 700; color: #f4ede0; letter-spacing: -0.2px; margin-bottom: 8px; }
+  .h small { font-size: 14px; font-weight: 500; color: #8b9099; margin-left: 6px; letter-spacing: 0; }
+  .line { font-size: 13.5px; line-height: 1.62; color: #a4aab3; }
+  .line + .line { margin-top: 1px; }
+  .mono { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; color: #8b929b; }
+  .accent { color: #f5c063; }
+
+  /* positions */
+  #a { left: 60px; top: 176px; width: 368px; height: 172px; }
+  #b { left: 476px; top: 176px; width: 492px; height: 172px; }
+  #c { left: 1016px; top: 176px; width: 424px; height: 172px; }
+  #d { left: 60px; top: 412px; width: 560px; height: 190px; }
+  #e { left: 680px; top: 412px; width: 760px; height: 190px; }
+  #f { left: 60px; top: 664px; width: 1380px; height: 150px; }
+
+  /* window weights bar */
+  .bar { display: flex; gap: 5px; margin-top: 10px; margin-bottom: 7px; }
+  .bar span { height: 7px; border-radius: 4px; background: #f5a623; display: block; }
+  .bar span:nth-child(1) { width: 25%; opacity: .55; }
+  .bar span:nth-child(2) { width: 30%; opacity: .9; }
+  .bar span:nth-child(3) { width: 25%; opacity: .7; }
+  .bar span:nth-child(4) { width: 20%; opacity: .42; }
+  .winlabels { display: flex; gap: 5px; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; color: #7d848d; }
+  .winlabels span { display: block; }
+
+  /* runner pills */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pill {
+    padding: 7px 12px 8px; border-radius: 10px;
+    background: #181b21; border: 1px solid #272c34;
+    font-size: 12.8px; font-weight: 500; color: #d3d8df; white-space: nowrap;
+  }
+  .pill b { color: #f5a623; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11.5px; margin-right: 5px; font-weight: 700; }
+  .foot-note { margin-top: 11px; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11.5px; color: #737a83; }
+
+  /* platform minis */
+  .plats { display: flex; gap: 12px; margin-top: 10px; }
+  .plat {
+    flex: 1; min-width: 0; height: 108px;
+    background: #181b21; border: 1px solid #272c34; border-radius: 14px;
+    padding: 13px 14px 12px;
+  }
+  .plat .pname { display: flex; align-items: center; gap: 8px; font-size: 16.5px; font-weight: 700; color: #f4ede0; }
+  .plat .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,.55); flex: none; }
+  .plat .dot.blue { background: #60a5fa; box-shadow: 0 0 10px rgba(96,165,250,.6); }
+  .plat .dot.gray { background: #6b7280; box-shadow: none; }
+  .plat .pdesc { margin-top: 8px; font-size: 12.3px; line-height: 1.55; color: #98a0aa; }
+  .plat .pdesc code { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11.3px; color: #c8cdd4; }
+
+  /* outputs */
+  #f .outs { display: flex; gap: 14px; margin-top: 10px; }
+  .out {
+    flex: 1; background: #181b21; border: 1px solid #272c34; border-radius: 12px;
+    padding: 11px 14px 10px;
+  }
+  .out .oname { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 13px; font-weight: 600; color: #f4ede0; }
+  .out .oname em { font-style: normal; color: #f5a623; }
+  .out .odesc { margin-top: 3px; font-size: 12px; color: #8e959e; line-height: 1.4; }
+
+  /* arrows */
+  .arrow { position: absolute; overflow: visible; }
+  .arrow line, .arrow path { stroke: #f5a623; stroke-width: 2; fill: none; opacity: .7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .footer {
+    position: absolute; left: 64px; right: 64px; bottom: 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; color: #6e747c;
+  }
+  .footer b { color: #b9bfc7; font-weight: 600; }
+  .footer .sep { color: #3d434b; margin: 0 8px; }
+</style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="glow"></div>
+  <div class="top-line"></div>
+
+  <div class="eyebrow">CARA KERJA SISTEM</div>
+  <div class="title">Dari bank konten sampai <span>posting terverifikasi.</span></div>
+  <div class="topmeta"><b>ARCHITECTURE</b> · ARCHIE-POST v1.0<br>Windows 11 · Node.js ≥ 20 · Chrome</div>
+
+  <!-- 01 -->
+  <div class="card" id="a">
+    <div class="num">01 · BANK KONTEN</div>
+    <div class="h">4 layanan, 225 blok teks</div>
+    <div class="line">15 variasi per layanan / platform / audiens</div>
+    <div class="mono" style="margin-top:6px">content/&lt;layanan&gt;/&lt;platform&gt;/&lt;audiens&gt;.txt</div>
+    <div class="mono">images/&lt;layanan&gt;/ · 1 gambar per layanan</div>
+  </div>
+
+  <!-- 02 -->
+  <div class="card" id="b">
+    <div class="num">02 · PENJADWAL HARIAN</div>
+    <div class="h">Seed per tanggal, bukan interval tetap</div>
+    <div class="line"><span class="mono accent">SHA-256(YYYY-M-D + salt) → Mulberry32</span></div>
+    <div class="line">4 slot acak · 08:00–23:00 WIB</div>
+    <div class="bar"><span></span><span></span><span></span><span></span></div>
+    <div class="winlabels">
+      <span style="width:25%">08–11 · 25%</span>
+      <span style="width:30%">11–15 · 30%</span>
+      <span style="width:25%">15–19 · 25%</span>
+      <span style="width:20%">19–23 · 20%</span>
+    </div>
+  </div>
+
+  <!-- 03 -->
+  <div class="card" id="c">
+    <div class="num">03 · DAEMON LOOP</div>
+    <div class="h">Tidur, bangun, posting</div>
+    <div class="line">Tunggu slot → <span class="accent">runSlot</span> → reload state → heartbeat</div>
+    <div class="mono" style="margin-top:7px">grace 50 mnt · retry 3× · rest 120 mnt</div>
+    <div class="mono">lock data/daemon.pid (TTL 5 mnt)</div>
+  </div>
+
+  <!-- 04 -->
+  <div class="card" id="d">
+    <div class="num">04 · RUNNER <span style="color:#6e747c">— per platform</span></div>
+    <div class="pills">
+      <span class="pill"><b>1</b>Pilih teks paling jarang</span>
+      <span class="pill"><b>2</b>Buka Chrome headless</span>
+      <span class="pill"><b>3</b>Isi caption</span>
+      <span class="pill"><b>4</b>Upload gambar</span>
+      <span class="pill"><b>5</b>Verifikasi kirim</span>
+      <span class="pill"><b>6</b>Simpan state</span>
+    </div>
+    <div class="foot-note">humanize: delay ketik acak · caption diverifikasi sebelum kirim</div>
+  </div>
+
+  <!-- 05 -->
+  <div class="card" id="e">
+    <div class="num">05 · ADAPTER PLATFORM</div>
+    <div class="plats">
+      <div class="plat">
+        <div class="pname"><span class="dot blue"></span>Facebook</div>
+        <div class="pdesc">Profil pribadi (Chiro)<br>Grup tersedia di mode manual</div>
+      </div>
+      <div class="plat">
+        <div class="pname"><span class="dot"></span>Threads</div>
+        <div class="pdesc">topic <code>zona uang</code> wajib<br>chip topik diverifikasi</div>
+      </div>
+      <div class="plat">
+        <div class="pname"><span class="dot gray"></span>X / Twitter</div>
+        <div class="pdesc">opsional · nonaktif default<br>aktifkan via menu <code>[7]</code></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 06 -->
+  <div class="card" id="f">
+    <div class="num">06 · STATE &amp; OBSERVABILITY</div>
+    <div class="outs">
+      <div class="out">
+        <div class="oname"><em>data/</em>state.json</div>
+        <div class="odesc">rotasi teks, riwayat, slot terakhir, cooldown platform</div>
+      </div>
+      <div class="out">
+        <div class="oname"><em>logs/</em>daemon.log</div>
+        <div class="odesc">heartbeat, hasil tiap platform, error &amp; retry</div>
+      </div>
+      <div class="out">
+        <div class="oname"><em>diagnostics/</em></div>
+        <div class="odesc">screenshot pre-post &amp; posted untuk audit</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- arrows -->
+  <svg class="arrow" style="left:431px; top:250px" width="46" height="24" viewBox="0 0 46 24"><line x1="2" y1="12" x2="36" y2="12"/><path d="M30 6 L38 12 L30 18"/></svg>
+  <svg class="arrow" style="left:971px; top:250px" width="46" height="24" viewBox="0 0 46 24"><line x1="2" y1="12" x2="36" y2="12"/><path d="M30 6 L38 12 L30 18"/></svg>
+  <svg class="arrow" style="left:171px; top:351px" width="24" height="60" viewBox="0 0 24 60"><line x1="12" y1="2" x2="12" y2="48"/><path d="M6 42 L12 50 L18 42"/></svg>
+  <svg class="arrow" style="left:1219px; top:351px" width="24" height="60" viewBox="0 0 24 60"><line x1="12" y1="2" x2="12" y2="48"/><path d="M6 42 L12 50 L18 42"/></svg>
+  <svg class="arrow" style="left:622px; top:495px" width="58" height="24" viewBox="0 0 58 24"><line x1="2" y1="12" x2="48" y2="12"/><path d="M42 6 L50 12 L42 18"/></svg>
+  <svg class="arrow" style="left:1048px; top:605px" width="24" height="58" viewBox="0 0 24 58"><line x1="12" y1="2" x2="12" y2="46"/><path d="M6 40 L12 48 L18 40"/></svg>
+
+  <div class="footer">
+    <div><b>KONTROL-ARCHIE.bat</b><span class="sep">·</span>status<span class="sep">·</span>jadwal 7 hari<span class="sep">·</span>riwayat<span class="sep">·</span>start / stop / restart<span class="sep">·</span>toggle platform</div>
+    <div>Chrome profile <b>profiles/chrome</b> (persisten)</div>
+  </div>
+</body>
+</html>

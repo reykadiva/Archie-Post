@@ -1,0 +1,301 @@
+<div align="center">
+  <img src="docs/banner.png" alt="Archie-Post — ArkPrem Auto-Posting Console" width="100%">
+</div>
+
+<p align="center">
+  <img alt="Node.js >=20" src="https://img.shields.io/badge/Node.js-%E2%89%A520-3c873a?logo=node.js&logoColor=white">
+  <img alt="Puppeteer Core" src="https://img.shields.io/badge/Puppeteer%20Core-24-00b4d8?logo=puppeteer&logoColor=white">
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-Facebook%20%C2%B7%20Threads%20%C2%B7%20X-1877f2">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows%20Task%20Scheduler-0078d4?logo=windows&logoColor=white">
+  <img alt="Bahasa" src="https://img.shields.io/badge/Bahasa-Indonesia-e11d48">
+</p>
+
+**Archie-Post** adalah konsol posting otomatis multi-platform untuk **ArkPrem** ([arkprem.web.id](https://arkprem.web.id)): daemon 24 jam yang menulis posting ke **Facebook**, **Threads**, dan **X** memakai browser Chrome sendiri (via [Puppeteer Core](https://pptr.dev/)), dengan **jadwal harian yang diacak** supaya tidak terlihat seperti bot, **rotasi konten anti-repetisi**, dan **panel kontrol berbahasa Indonesia**.
+
+> ⚠️ **X nonaktif secara default** karena akun sempat dibatasi platform. Aktifkan kembali lewat menu `[7]` pada `KONTROL-ARCHIE.bat` saat akun sudah siap.
+
+---
+
+## ✨ Fitur Utama
+
+| Fitur | Detail |
+| --- | --- |
+| 🎲 **Jadwal acak anti-deteksi** | 4 slot/hari (termasuk akhir pekan), jam berbeda setiap hari, deterministik per tanggal, jendela berbobot 08:00–23:00 WIB, jeda minimum 90 menit, jitter ±5–25 menit. **Bukan** interval tetap. |
+| 🧩 **3 platform, 1 profil Chrome** | Facebook (Profil pribadi; grup tersedia di mode manual), Threads (topic `zona uang` wajib + verifikasi chip), X (opsional). Sesi persisten di `profiles/chrome` — tidak perlu login ulang. |
+| 📝 **225 blok konten** | 4 layanan × 15 variasi per layanan/platform/audiens. Rotasi memilih teks yang **paling jarang dipakai**, audiens `reseller` ⇄ `buyer` bergantian harian. |
+| ⚙️ **Headless daemon + Task Scheduler** | Jalan saat login Windows, restart otomatis 3×, lock pid anti-dobel, heartbeat 5 menit, tanpa jendela cmd. |
+| 🖥️ **Kontrol 1 klik** | `KONTROL-ARCHIE.bat`: 4 halaman status, jadwal 7 hari, riwayat 20 post, start/stop/restart, toggle platform. |
+| 🛡️ **Aman & manusiawi** | Toleransi telat 50 menit (slot yang terlewat dilewati, tidak ditumpuk), retry 3×, istirahat 120 menit saat platform membalas error, delay ketik diacak (humanize). |
+| 🖼️ **Audit visual** | Screenshot sebelum/sesudah tiap post di `diagnostics/`. |
+
+---
+
+## 🧠 Cara Kerja
+
+![Arsitektur Archie-Post](docs/architecture.png)
+
+```
+content/<layanan>/<platform>/<audiens>.txt  ─┐
+images/<layanan>/                            ─┼─▶  Runner ─▶ Adapter Platform ─▶ Post terverifikasi
+                                               │        (facebook · threads · x)        │
+lib/schedule.js + lib/prng.js ─▶ daemon.js ───┘                                         ▼
+    (4 slot acak/hari)     (tunggu slot, runSlot)                             data/state.json · logs · diagnostics
+```
+
+| Modul | Peran |
+| --- | --- |
+| `daemon.js` | Loop utama: lock pid, tunggu slot, jalankan `runSlot`, reload state, heartbeat, retry & cooldown. |
+| `lib/schedule.js` + `lib/prng.js` | Generate 4 slot acak per tanggal WIB (seeded PRNG + weighted window + anti-collision). |
+| `lib/runner.js` + `lib/postflow.js` | Orkestrasi satu post: pilih teks, buka Chrome, isi caption, upload gambar, verifikasi, simpan state. |
+| `lib/platforms/*.js` | Selector & alur spesifik per platform (Facebook, Threads, X). |
+| `lib/rotate.js` + `lib/content.js` + `lib/services.js` | Rotasi teks paling jarang dipakai dan bank konten. |
+| `lib/control-menu.js` + `lib/platform-setting.js` | Dashboard CLI dan toggle platform. |
+| `start.js` + `lib/boot.js` + `lib/batch.js` | Mode manual interaktif (pilih platform/target/audiens). |
+
+---
+
+## ⏰ Jadwal Anti-Deteksi
+
+Daemon **tidak** memakai interval tetap. Setiap hari, `lib/schedule.js` membangkitkan 4 waktu posting dari seed yang diturunkan tanggal itu, jadi dua hari tidak pernah sama persis dan tidak ada pola berulang yang gampang dideteksi.
+
+**Algoritma:**
+
+1. **Seed** = 8 byte pertama `SHA-256(YYYY-M-D + "archie-anti-detect")` → integer 32-bit.
+2. **PRNG** = [Mulberry32](https://en.wikipedia.org/wiki/Mulberry32) (seed di atas).
+3. **4 slot** dipilih dari 4 jendela waktu berbobot, lalu diacak lagi dengan jitter **±5–25 menit**.
+4. **Anti-collision**: antar-slot dijaga **minimal 90 menit** dan maksimal 5 jam.
+5. **Clamp** akhir ke jendela aman **08:00–23:00 WIB** (23:00–08:00 = jam istirahat, tidak posting).
+
+| Jendela | Waktu WIB | Bobot |
+| --- | --- | --- |
+| Pagi | 08:00 – 11:00 | 25% |
+| Siang | 11:00 – 15:00 | 30% |
+| Sore | 15:00 – 19:00 | 25% |
+| Malam | 19:00 – 23:00 | 20% |
+
+Volume **tetap 4 slot per hari, termasuk akhir pekan** (tidak dikurangi). Slot yang telat lebih dari `daemon.graceMinutes` (default 50 menit) saat laptop mati **dilewati**, bukan ditumpuk ke slot berikutnya.
+
+![Jadwal 7 hari](docs/screenshots/kontrol-7hari.png)
+
+---
+
+## 📦 Layanan & Rotasi Konten
+
+Empat layanan berjalan berurutan mengikuti urutan slot (posisi 1–4), masing-masing dengan gambar dan set hashtag sendiri.
+
+| Layanan | Audiens | Variasi | Gambar |
+| --- | --- | --- | --- |
+| **Aplikasi Premium** | `reseller` ⇄ `buyer` (bergantian harian) | 15 × platform | `images/aplikasi-premium/` |
+| **Top Up Game** | `umum` | 15 × platform | `images/topup-game/` |
+| **Bot WA & Telegram** | `umum` | 15 × platform | `images/bot-wa-telegram/` |
+| **Sosmed Booster** | `umum` | 15 × platform | `images/sosmed-booster/` |
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="images/aplikasi-premium/01-homepage.jpg" width="340"></td>
+    <td align="center"><img src="images/topup-game/01-topup-game.jpg" width="340"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Aplikasi Premium</em></td>
+    <td align="center"><em>Top Up Game</em></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/bot-wa-telegram/01-bot-wa-telegram.jpg" width="340"></td>
+    <td align="center"><img src="images/sosmed-booster/01-sosmed-booster.jpg" width="340"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Bot WA &amp; Telegram</em></td>
+    <td align="center"><em>Sosmed Booster</em></td>
+  </tr>
+</table>
+
+Setiap file konten berisi **15 blok** teks (dipisah `---`). Saat posting, rotasi memilih blok dengan hitungan pemakaian **paling rendah**, sehingga semua variasi terpakai merata sebelum berulang. Batas karakter: X 280, Threads 500, Facebook 1300.
+
+---
+
+## 🖥️ Mode Daemon
+
+Mode utama Archie-Post adalah **daemon latar belakang**. Ia bangun sendiri tiap slot, posting ke semua platform aktif, lalu tidur sampai slot berikutnya.
+
+- **Autostart**: Windows Task Scheduler `\ArchiePost-Daemon` menjalankan `tools\daemon-start.vbs` saat login (jendela disembunyikan total, semua output ke `logs\daemon.log`).
+- **Restart otomatis**: 3× dengan jeda 2 menit; tanpa batas waktu eksekusi (`ExecutionTimeLimit: PT0S`); tetap jalan saat pakai baterai.
+- **Anti-dobel**: lock `data\daemon.pid` + heartbeat 5 menit mencegah dua daemon menulis slot yang sama.
+- **Cooldown**: kalau platform membalas error internal (`UPLOAD`, `FB_QUERY`), platform itu diistirahatkan `daemon.restMinutes` (120 menit).
+
+| Kunci `settings.json` → `daemon` | Arti | Default |
+| --- | --- | --- |
+| `headless` | Chrome jalan tanpa jendela | `true` |
+| `graceMinutes` | Toleransi telat; lewat dari ini slot dilewati | `50` |
+| `platforms` | Platform yang dipakai daemon | `["facebook","threads"]` |
+| `facebookTypes` | Jenis target FB (`["profile"]` = hanya profil) | `["profile"]` |
+| `retryLimit` | Percobaan ulang per platform | `3` |
+| `restMinutes` | Istirahat platform saat error internal | `120` |
+
+---
+
+## 🎛️ Panel Kontrol
+
+`KONTROL-ARCHIE.bat` adalah pusat kendali harian — klik dua kali, pilih angka, selesai. Semua layar berbahasa Indonesia, berwarna, dan dipaginasi.
+
+```
+[1] Status Lengkap     daemon, jadwal hari ini, volume, variasi konten
+[2] Jadwal 7 Hari      preview posting seminggu
+[3] Riwayat Posting    20 post terakhir
+[4] Nyalakan Daemon
+[5] Matikan Daemon
+[6] Restart Daemon
+[7] Setting Platform   aktif/nonaktif Facebook, X, Threads
+[Q] Keluar             daemon tetap berjalan di latar belakang
+```
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/kontrol-jadwal.png" width="460"></td>
+    <td align="center"><img src="docs/screenshots/kontrol-platform.png" width="460"></td>
+  </tr>
+</table>
+
+---
+
+## 🕹️ Mode Manual
+
+Untuk posting manual (misal ke grup Facebook yang tidak dipakai daemon), jalankan:
+
+```
+ARCHIE-POST.bat        atau        npm start
+```
+
+Alurnya interaktif: pilih platform (checklist) → target FB (jika ada) → audiens → teks otomatis (rotasi paling jarang) → **layar review** (preview HTML dibuka di browser: caption + chip topic + gambar persis yang akan dikirim) → pilih mode **jendela / headless** → `Enter` untuk Post. Semua post berjalan berurutan dalam satu jendela Chrome.
+
+**Uji cepat tanpa menu** (untuk debugging):
+
+```bash
+node tools/auto.js --platform threads --service topup-game --headless
+node tools/auto.js --platform facebook --target 0
+node tools/auto.js --login threads
+```
+
+Flag `start.js`: `--no-anim`, `--no-boot`, `--boot-only`, `--recheck-session`, `--plan`, `--menu-preview`, `--status`.
+
+---
+
+## 🚀 Instalasi
+
+**Prasyarat:** Windows 10/11, [Node.js](https://nodejs.org/) ≥ 20 (diuji pada v26.12.1), Google Chrome, dan akun Facebook/Threads/X yang sudah login.
+
+```bash
+git clone https://github.com/reykadiva/Archie-Post.git
+cd Archie-Post
+npm install
+```
+
+1. **Isi kredensial.** Salin `.env.example` → `.env`, isi `X_EMAIL`, `FB_EMAIL`, `THREADS_EMAIL` + password. File `.env` **tidak ikut commit**.
+2. **Sesuaikan `settings.json`.** Pastikan `browser.executablePath` menunjuk Chrome kamu dan `platforms.facebook.targets` berisi target yang dipakai.
+3. **Login sekali.** `node tools/login-window.js facebook` (dan `threads`), selesaikan OTP/captcha di jendela yang terbuka. Sesi menempel di `profiles/chrome`.
+4. **Verifikasi.** `npm run check`, lalu `npm run daemon:dry` untuk melihat rencana 24 jam.
+5. **Daftarkan autostart** (sekali):
+
+```powershell
+$root = "C:\Archie-Bot\Archie-Post"
+$action  = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$root\tools\daemon-start.vbs`""
+$trigger = New-ScheduledTaskTrigger -AtLogOn
+$setting = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) `
+  -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 2) `
+  -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName "ArchiePost-Daemon" -Action $action -Trigger $trigger -Settings $setting -Force
+```
+
+6. **Mulai.** Jalankan `KONTROL-ARCHIE.bat` → `[4]` (atau `schtasks /Run /TN "ArchiePost-Daemon"`).
+
+---
+
+## 📁 Struktur Folder
+
+```
+Archie-Post/
+├─ daemon.js                 # loop utama daemon (jadwal → runSlot → state)
+├─ start.js                  # mode manual interaktif
+├─ KONTROL-ARCHIE.bat        # panel kontrol harian
+├─ ARCHIE-POST.bat           # shortcut mode manual
+├─ settings.json             # konfigurasi (platform, layanan, daemon)
+├─ content/                  # bank teks: <layanan>/<platform>/<audiens>.txt (15 blok)
+├─ images/                   # 1 gambar per layanan (+ archive)
+├─ lib/                      # logika inti (schedule, prng, runner, postflow, platform...)
+├─ tools/                    # utilitas & pengujian (auto.js, import, probe, readme-assets)
+├─ data/                     # state.json (rotasi, riwayat) + daemon.pid   [dilewati git]
+├─ logs/                     # daemon.log, hasil audit                     [dilewati git]
+├─ diagnostics/              # screenshot pre/post                         [dilewati git]
+├─ profiles/                 # sesi Chrome persisten                       [dilewati git]
+└─ docs/                     # aset visual README (banner, arsitektur, screenshot)
+```
+
+---
+
+## ⚙️ Konfigurasi
+
+Semua pengaturan ada di `settings.json` (kecuali kredensial yang tetap di `.env`).
+
+| Bagian | Kunci penting | Arti |
+| --- | --- | --- |
+| `browser` | `executablePath`, `windowWidth/Height`, `keepOpenOnError` | Chrome, ukuran viewport (1440×900), tahan buka saat error. |
+| `posting` | `confirmBeforePost`, `openPreview`, `typeDelayMs/lineDelayMs` | Konfirmasi sebelum Post, preview HTML, delay ketik diacak. |
+| `platforms` | `facebook.targets`, `threads.topic/topicRequired`, `x` | Target FB, topic Threads (`zona uang`, wajib), status X. |
+| `services` | `list[]`, `slotMinutes`, `anchorHour` | 4 layanan, durasi slot & jam patokan. |
+| `daemon` | `headless`, `graceMinutes`, `platforms`, `retryLimit`, `restMinutes` | Perilaku daemon (tabel di atas). |
+
+`.env` (tidak di-commit):
+
+```
+X_EMAIL=           FB_EMAIL=           THREADS_EMAIL=
+X_PASSWORD=        FB_PASSWORD=        THREADS_PASSWORD=
+```
+
+---
+
+## 🔧 Perintah Berguna
+
+| Perintah | Fungsi |
+| --- | --- |
+| `node daemon.js --dry --hours 24` | Lihat rencana 24 jam, tanpa posting. |
+| `node daemon.js` | Mulai bekerja (headless). |
+| `npm run check` | Cek isi konten, rotasi, gambar, Chrome (tanpa browser). |
+| `npm run plan` | Simulasi rotasi teks. |
+| `node lib/control-menu.js status2` | Jadwal hari ini + daemon (juga `status3`, `jadwal 7`, `riwayat 20`). |
+| `node lib/platform-setting.js toggle threads` | Aktif/nonaktif platform. |
+| `node tools/import-content.js --dir <folder> --apply` | Impor teks baru ke bank konten. |
+| `node tools/test-schedule.js` | Uji urutan slot, cooldown, pergantian reseller/buyer. |
+| `node tools/test-retry.js` | Uji kebijakan ulang saat post gagal. |
+
+---
+
+## 🛠️ Troubleshooting
+
+| Gejala | Penyebab & Solusi |
+| --- | --- |
+| `Profil Chrome Archie sedang dipakai proses lain` | Ada Chrome/jendela lain memakai `profiles/chrome`. Tutup semua jendela itu, lalu jalankan lagi. |
+| Daemon mati setelah selesai satu slot | Cek `logs/daemon.log` baris `daemon berhenti: ...`. Verifikasi sintaks `node --check daemon.js`. |
+| Slot tidak jalan padahal waktunya sudah lewat | Laptop mati saat slot → slot dilewati (grace 50 menit). Cek `node lib/control-menu.js status2`. |
+| Topic Threads gagal dipasang | Topic wajib (`topicRequired: true`). Set `false` kalau mau posting tanpa topic, atau cek selector di `lib/platforms/threads.js`. |
+| X membalas 403 / tidak bisa login | Akun dibatasi platform. Nonaktifkan via menu `[7]` sampai siap. |
+| Gambar tidak ter-upload | Folder `images/<layanan>/` kosong → layanan dilewati. Taruh gambar, lalu `npm run check`. |
+
+---
+
+## 🔒 Keamanan & Privasi
+
+Archie-Post memakai **akun dan Chrome kamu sendiri**, bukan API platform. Yang masuk repo hanyalah kode, konten, dan konfigurasi non-rahasia:
+
+- **Dilewati git** (`.gitignore`): `node_modules/`, `profiles/` (sesi/cookie), `.env` (kredensial), `data/`, `logs/`, `diagnostics/`, `tools/*.png`.
+- **Yang dikomit**: kode, `settings.json` (konfigurasi — tidak berisi kata sandi), `content/`, `images/`, `.env.example`, `docs/`.
+
+> Jangan pernah menyalin isi `.env` atau `profiles/` ke repo atau membagikannya. `settings.json` memuat URL grup/profil Facebook — sesuaikan sebelum fork.
+
+---
+
+## 🧾 Kredit
+
+Dibangun untuk **[ArkPrem](https://arkprem.web.id)** — layanan digital & top up game (21 game, 1812 paket, otomatis 24 jam). Konsol ini dirawat sebagai proyek internal dan ditulis berbahasa Indonesia.
+
+Aset visual README dibuat ulang dari template di `tools/readme-assets/` (banner, arsitektur, screenshot terminal, dan crop posting) — jalankan `node tools/readme-assets/build.js` untuk membangunkannya kembali.
+
+© 2026 ArkPrem · Archie-Post v1.0.0

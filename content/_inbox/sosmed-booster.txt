@@ -1,0 +1,22 @@
+// Layanan: Sosmed Booster
+// 15 blok di bawah ## facebook, 15 di bawah ## x, 15 di bawah ## threads.
+// Tiap blok dipisah satu baris berisi --- saja.
+// Baris berawalan // diabaikan, contoh di bawah aman ditinggal.
+// Cek: node tools/import-content.js sosmed-booster
+//
+// contoh bentuk satu blok:
+// Postingan bagus tapi sepi yang lihat? Masalahnya bukan isinya.
+//
+// Layanan booster follower, likes, view, dan komentar di arkprem.web.id. Proses bertahap biar aman, bukan lonjakan mendadak.
+//
+// Cek paketnya di arkprem.web.id atau chat WA Admin.
+// #sosmedbooster #jasafollowers #jasalikes #boostengagement #arkprem
+// ---
+//
+// Batas: x 280 karakter, threads 500, facebook 1300.
+
+## facebook
+
+## x
+
+## threads
