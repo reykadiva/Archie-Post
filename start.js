@@ -1,11 +1,14 @@
 #!/usr/bin/env node
+const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const paths = require('./lib/paths');
 const settingsLoader = require('./lib/settings');
 const stateStore = require('./lib/state');
 const content = require('./lib/content');
 const rotate = require('./lib/rotate');
 const imagesLib = require('./lib/images');
+const services = require('./lib/services');
 const ui = require('./lib/console');
 const postflow = require('./lib/postflow');
 const auth = require('./lib/platforms/auth');
@@ -16,6 +19,12 @@ const time = require('./lib/time');
 const statusLib = require('./lib/status');
 
 const VERSION = '1.0.0';
+
+// Panel V2: fungsi kontrol daemon yang dulu ada di KONTROL-ARCHIE.bat.
+const CONTROL_SCRIPT = path.join(paths.ROOT, 'lib', 'control-menu.js');
+const PLATFORM_SCRIPT = path.join(paths.ROOT, 'lib', 'platform-setting.js');
+const DAEMON_TASK = 'ArchiePost-Daemon';
+const LOCK_FILE = path.join(paths.data, 'daemon.pid');
 
 function platformList(config) {
   return Object.entries(config.platforms)
@@ -69,13 +78,16 @@ function waitHuman(message) {
 
 function renderMenu() {
   const rows = [
-    ['1', 'Post', 'pilih beberapa platform/target lalu kirim sekaligus'],
+    ['1', 'Post', 'pilih platform/target lalu kirim sekaligus'],
     ['2', 'Cek + login', 'buka Chrome, cek sesi, login otomatis kalau habis'],
     ['3', 'Statistik', 'pemakaian teks per platform'],
     ['4', 'Riwayat', '20 post terakhir'],
-    ['5', 'Cek gambar', 'file template yang dipakai'],
+    ['5', 'Cek gambar', 'gambar template tiap layanan + default'],
     ['6', 'Settings', 'path settings.json'],
-    ['7', 'Status daemon', 'hidup/mati, post hari ini, jadwal berikutnya'],
+    ['7', 'Status daemon', 'hidup/mati, jadwal, volume, rotasi konten'],
+    ['8', 'Jadwal 7 hari', 'preview posting seminggu'],
+    ['9', 'Kontrol daemon', 'nyalakan / matikan / restart daemon'],
+    ['P', 'Setting platform', 'aktif/nonaktif Facebook, X, Threads'],
     ['0', 'Keluar', ''],
   ];
   console.log(brand.paint.muted('MENU'));
@@ -131,15 +143,20 @@ function showHistory(config, state) {
 function showImages(config, state) {
   header(config, state);
   console.log('GAMBAR TEMPLATE');
-  for (const platform of platformList(config)) {
-    const files = imagesLib.resolveSet(config, platform.key);
-    console.log(`  ${platform.label}:`);
-    if (!files.length) console.log('    (belum diatur)');
+  console.log('  per layanan (dipakai daemon):');
+  for (const service of services.list(config)) {
+    const files = services.imageFiles(service);
+    console.log(`    ${service.label || service.id} · ${service.imageDir}`);
+    if (!files.length) console.log('      (folder kosong)');
     for (const check of imagesLib.check(files).sizes) {
-      console.log(`    ${path.basename(check.file)}  ${check.kb} KB`);
+      console.log(`      ${path.basename(check.file)}  ${check.kb} KB`);
     }
   }
   const defaults = imagesLib.resolveSet(config, 'default');
+  console.log('  default (dipakai posting manual):');
+  for (const check of imagesLib.check(defaults).sizes) {
+    console.log(`    ${path.basename(check.file)}  ${check.kb} KB`);
+  }
   for (const missing of imagesLib.check(defaults).missing) ui.fail(`hilang: ${missing}`);
   ui.rule();
   ui.wait();
@@ -183,6 +200,190 @@ function showStatus(config, state, { wait = true } = {}) {
 
   ui.rule();
   if (wait) ui.wait();
+}
+
+// ---------------------------------------------------------------------------
+// Panel V2: kontrol daemon (dipindahkan dari KONTROL-ARCHIE.bat)
+// ---------------------------------------------------------------------------
+
+function runNode(script, args) {
+  try {
+    execFileSync(process.execPath, [script, ...args], { stdio: 'inherit', cwd: paths.ROOT });
+  } catch {
+    ui.fail(`gagal menjalankan ${path.basename(script)}`);
+  }
+}
+
+function schtasks(args) {
+  try {
+    execFileSync('schtasks', args, { windowsHide: true, timeout: 15000, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function processCommandLine(pid) {
+  try {
+    const out = execFileSync(
+      'powershell',
+      ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`],
+      { windowsHide: true, timeout: 10000, encoding: 'utf8' },
+    );
+    return (out || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function killDaemonPid(lock) {
+  if (!lock || !lock.pid) return { killed: false, pid: null, mismatch: false };
+  const state = statusLib.lockState();
+  if (!state.running && !state.stale) return { killed: false, pid: lock.pid, mismatch: false };
+
+  const cmd = processCommandLine(lock.pid);
+  const mismatch = cmd !== '' && !/daemon\.js/i.test(cmd);
+  if (mismatch) return { killed: false, pid: lock.pid, mismatch: true };
+
+  try {
+    execFileSync('taskkill', ['/F', '/PID', String(lock.pid)], { windowsHide: true, timeout: 10000, stdio: 'ignore' });
+  } catch {
+    // Proses mungkin sudah mati lebih dulu.
+  }
+  let alive = true;
+  try {
+    process.kill(lock.pid, 0);
+  } catch {
+    alive = false;
+  }
+  return { killed: !alive, pid: lock.pid, mismatch: false };
+}
+
+function removeLock() {
+  try {
+    fs.unlinkSync(LOCK_FILE);
+  } catch {
+    // Sudah dihapus proses daemon.
+  }
+}
+
+function showFullStatus(config, state) {
+  for (const page of ['status', 'status2', 'status3', 'status4']) {
+    header(config, state);
+    runNode(CONTROL_SCRIPT, [page]);
+    if (page !== 'status4') ui.wait();
+  }
+  ui.rule();
+  ui.wait();
+}
+
+function showSchedule(config, state) {
+  header(config, state);
+  runNode(CONTROL_SCRIPT, ['jadwal', '7']);
+  ui.rule();
+  ui.wait();
+}
+
+function controlStart(config, state) {
+  header(config, state);
+  console.log('MENYALAKAN DAEMON');
+  const lock = statusLib.lockState();
+  if (lock.running) {
+    ui.ok(`daemon sudah aktif · pid ${lock.pid} · tidak dijalankan dobel`);
+  } else if (schtasks(['/Run', '/TN', DAEMON_TASK])) {
+    ui.ok('perintah nyala terkirim · cek menu 7 beberapa detik lagi');
+  } else {
+    ui.fail(`gagal menyalakan daemon · task "${DAEMON_TASK}" tidak bisa dijalankan, cek Task Scheduler`);
+  }
+  ui.rule();
+  ui.wait();
+}
+
+function controlStop(config, state) {
+  header(config, state);
+  console.log('MATIKAN DAEMON');
+  const before = statusLib.lockState();
+  schtasks(['/End', '/TN', DAEMON_TASK]);
+  if (!before.pid) {
+    ui.warn('tidak ada daemon yang tercatat di data/daemon.pid');
+  } else {
+    const result = killDaemonPid(before);
+    if (result.mismatch) {
+      ui.fail(`pid ${before.pid} bukan daemon Archie-Post · proses tidak disentuh`);
+    } else if (result.killed) {
+      removeLock();
+      ui.ok(`daemon dimatikan · pid ${before.pid}`);
+    } else {
+      ui.warn(`daemon (pid ${before.pid}) masih hidup · coba matikan lewat Task Scheduler`);
+    }
+  }
+  ui.rule();
+  ui.wait();
+}
+
+function controlRestart(config, state) {
+  header(config, state);
+  console.log('RESTART DAEMON');
+  const before = statusLib.lockState();
+  schtasks(['/End', '/TN', DAEMON_TASK]);
+  if (before.pid) {
+    const result = killDaemonPid(before);
+    if (result.mismatch) {
+      ui.fail(`pid ${before.pid} bukan daemon Archie-Post · restart dibatalkan`);
+      ui.rule();
+      ui.wait();
+      return;
+    }
+    if (result.killed) {
+      removeLock();
+      ui.ok(`daemon lama dihentikan · pid ${before.pid}`);
+    }
+  }
+  if (schtasks(['/Run', '/TN', DAEMON_TASK])) {
+    ui.ok('perintah restart terkirim · cek menu 7 beberapa detik lagi');
+  } else {
+    ui.fail(`gagal menjalankan task "${DAEMON_TASK}" · cek Task Scheduler`);
+  }
+  ui.rule();
+  ui.wait();
+}
+
+function showPlatforms(config, state) {
+  while (true) {
+    header(config, state);
+    console.log('SETTING PLATFORM AKTIF');
+    const current = (config.daemon && config.daemon.platforms) || ['facebook', 'x', 'threads'];
+    const rows = [
+      ['1', 'Facebook', 'facebook'],
+      ['2', 'X / Twitter', 'x'],
+      ['3', 'Threads', 'threads'],
+    ];
+    for (const [key, label, id] of rows) {
+      const on = current.includes(id);
+      const note = id === 'x' && on ? brand.paint.orange('  (akun suspend, matikan kalau perlu)') : '';
+      console.log(`  [${key}] ${label.padEnd(12, ' ')} ${on ? brand.paint.cream('AKTIF') : brand.paint.muted('MATI')}${note}`);
+    }
+    console.log(`  ${brand.paint.muted('perubahan platform berlaku setelah daemon di-restart (menu 9)')}`);
+    ruleLine();
+    const answer = ui.ask('Pilih 1-3 untuk toggle, S simpan & keluar, Q batal').toLowerCase();
+    if (answer === '') continue;
+    if (answer === 'q') return;
+    if (answer === 's') {
+      console.log('  Pengaturan tersimpan.');
+      ui.wait();
+      return;
+    }
+    const pick = { '1': 'facebook', '2': 'x', '3': 'threads' }[answer];
+    if (!pick) {
+      ui.warn('Input tidak valid');
+      ui.wait();
+      continue;
+    }
+    runNode(PLATFORM_SCRIPT, ['toggle', pick]);
+    const fresh = settingsLoader.load();
+    config.daemon = fresh.daemon;
+    console.log(`  ${pick} di-toggle.`);
+  }
 }
 
 async function checkLogin(config, state) {
@@ -254,6 +455,36 @@ function noticesFromState(config, state) {
   return { allOk: notices.length === 0, notices };
 }
 
+async function showDaemonControl(config, state) {
+  while (true) {
+    header(config, state);
+    console.log('KONTROL DAEMON');
+    const lock = statusLib.lockState();
+    const label = lock.running
+      ? brand.paint.cream(`HIDUP · pid ${lock.pid}`)
+      : brand.paint.orange(lock.stale ? `pid ${lock.pid} heartbeat basi` : 'MATI');
+    console.log(`  status: ${label}`);
+    ruleLine('-');
+    const rows = [
+      ['1', 'Nyalakan daemon'],
+      ['2', 'Matikan daemon'],
+      ['3', 'Restart daemon'],
+      ['0', 'Kembali ke menu utama'],
+    ];
+    for (const [key, text] of rows) console.log(`  [${key}] ${text}`);
+    ruleLine('-');
+    const answer = ui.ask('Pilih 1-3 atau 0').toLowerCase();
+    if (answer === '0' || answer === 'q') return;
+    if (answer === '1') controlStart(config, state);
+    else if (answer === '2') controlStop(config, state);
+    else if (answer === '3') controlRestart(config, state);
+    else {
+      ui.warn('Menu tidak dikenal');
+      ui.wait();
+    }
+  }
+}
+
 async function main() {
   const config = settingsLoader.load();
   const state = stateStore.load();
@@ -315,7 +546,11 @@ async function main() {
       console.log(`Profil  : ${paths.chromeProfile}`);
       ui.rule();
       ui.wait();
-    } else if (answer === '7') showStatus(config, state); else if (answer === '') {
+    } else if (answer === '7') showFullStatus(config, state);
+    else if (answer === '8') showSchedule(config, state);
+    else if (answer === '9') await showDaemonControl(config, state);
+    else if (answer.toLowerCase() === 'p') showPlatforms(config, state);
+    else if (answer === '') {
       homeScreen(config, state);
       continue;
     } else {
@@ -327,7 +562,26 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`\nFatal: ${err.message}`);
-  process.exitCode = 1;
-});
+module.exports = {
+  main,
+  renderMenu,
+  showFullStatus,
+  showSchedule,
+  showDaemonControl,
+  showPlatforms,
+  showImages,
+  showStats,
+  showHistory,
+  showStatus,
+  controlStart,
+  controlStop,
+  controlRestart,
+  killDaemonPid,
+};
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`\nFatal: ${err.message}`);
+    process.exitCode = 1;
+  });
+}

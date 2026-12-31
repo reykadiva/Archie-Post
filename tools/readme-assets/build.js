@@ -112,9 +112,9 @@ function newest(pattern) {
 
   const menu = (args) => execFileSync('node', ['lib/control-menu.js', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const shots = [
-    ['kontrol-jadwal.png', 'KONTROL-ARCHIE.bat — Status (Jadwal & Platform)', menu(['status2'])],
-    ['kontrol-platform.png', 'KONTROL-ARCHIE.bat — Status (Target & Platform)', menu(['status3'])],
-    ['kontrol-7hari.png', 'KONTROL-ARCHIE.bat — Jadwal 7 Hari', menu(['jadwal', '7'])],
+    ['kontrol-jadwal.png', 'ARCHIE-POST.bat V2 — Status (Jadwal & Platform)', menu(['status2'])],
+    ['kontrol-platform.png', 'ARCHIE-POST.bat V2 — Status (Target & Platform)', menu(['status3'])],
+    ['kontrol-7hari.png', 'ARCHIE-POST.bat V2 — Jadwal 7 Hari', menu(['jadwal', '7'])],
   ];
   for (const [name, title, text] of shots) {
     const html = terminalHtml(title, text);

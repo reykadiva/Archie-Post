@@ -24,7 +24,7 @@
 | 🧩 **3 platform, 1 profil Chrome** | Facebook (Profil pribadi; grup tersedia di mode manual), Threads (topic `zona uang` wajib + verifikasi chip), X (akun `@ArchieSolution`). Sesi persisten di `profiles/chrome` — tidak perlu login ulang. |
 | 📝 **225 blok konten** | 4 layanan × 15 variasi per layanan/platform/audiens. Rotasi memilih teks yang **paling jarang dipakai**, audiens `reseller` ⇄ `buyer` bergantian harian. |
 | ⚙️ **Headless daemon + Task Scheduler** | Jalan saat login Windows, restart otomatis 3×, lock pid anti-dobel, heartbeat 5 menit, tanpa jendela cmd. |
-| 🖥️ **Kontrol 1 klik** | `KONTROL-ARCHIE.bat`: 4 halaman status, jadwal 7 hari, riwayat 20 post, start/stop/restart, toggle platform. |
+| 🖥️ **Kontrol 1 klik (V2)** | `ARCHIE-POST.bat`: hero ARCHIE + logo, animasi loading, cek akun, posting manual, plus 4 halaman status, jadwal 7 hari, riwayat 20 post, start/stop/restart daemon, toggle platform. |
 | 🛡️ **Aman & manusiawi** | Toleransi telat 50 menit (slot yang terlewat dilewati, tidak ditumpuk), retry 3×, istirahat 120 menit saat platform membalas error, delay ketik diacak (humanize). |
 | 🖼️ **Audit visual** | Screenshot sebelum/sesudah tiap post di `diagnostics/`. |
 
@@ -49,8 +49,8 @@ lib/schedule.js + lib/prng.js ─▶ daemon.js ───┘                     
 | `lib/runner.js` + `lib/postflow.js` | Orkestrasi satu post: pilih teks, buka Chrome, isi caption, upload gambar, verifikasi, simpan state. |
 | `lib/platforms/*.js` | Selector & alur spesifik per platform (Facebook, Threads, X). |
 | `lib/rotate.js` + `lib/content.js` + `lib/services.js` | Rotasi teks paling jarang dipakai dan bank konten. |
-| `lib/control-menu.js` + `lib/platform-setting.js` | Dashboard CLI dan toggle platform. |
-| `start.js` + `lib/boot.js` + `lib/batch.js` | Mode manual interaktif (pilih platform/target/audiens). |
+| `lib/control-menu.js` + `lib/platform-setting.js` | Render status/jadwal/riwayat dan toggle platform (dipanggil dari panel `ARCHIE-POST.bat` V2). |
+| `start.js` + `lib/boot.js` + `lib/batch.js` | Panel V2: hero + animasi loading + cek akun, kontrol daemon, dan posting manual interaktif (pilih platform/target/audiens). |
 
 ---
 
@@ -133,20 +133,27 @@ Mode utama Archie-Post adalah **daemon latar belakang**. Ia bangun sendiri tiap 
 
 ---
 
-## 🎛️ Panel Kontrol
+## 🎛️ Panel Kontrol — ARCHIE-POST.bat V2
 
-`KONTROL-ARCHIE.bat` adalah pusat kendali harian — klik dua kali, pilih angka, selesai. Semua layar berbahasa Indonesia, berwarna, dan dipaginasi.
+`ARCHIE-POST.bat` adalah satu-satunya pintu masuk — klik dua kali, pilih angka, selesai. Panel V2 memakai hero brand **ARCHIE** + logo, animasi loading, dan pengecekan akun (Chrome, konten, gambar template, kredensial `.env`, riwayat hari ini, sesi platform) seperti konsol manual lama, lalu menampilkan menu sederhana berbahasa Indonesia, berwarna, dan dipaginasi.
 
 ```
-[1] Status Lengkap     daemon, jadwal hari ini, volume, variasi konten
-[2] Jadwal 7 Hari      preview posting seminggu
-[3] Riwayat Posting    20 post terakhir
-[4] Nyalakan Daemon
-[5] Matikan Daemon
-[6] Restart Daemon
-[7] Setting Platform   aktif/nonaktif Facebook, X, Threads
-[Q] Keluar             daemon tetap berjalan di latar belakang
+[1] Post              pilih beberapa platform/target lalu kirim sekaligus
+[2] Cek + login       buka Chrome, cek sesi, login otomatis kalau habis
+[3] Statistik         pemakaian teks per platform
+[4] Riwayat           20 post terakhir
+[5] Cek gambar        gambar template tiap layanan + default
+[6] Settings          path settings.json
+[7] Status daemon     4 halaman: daemon, jadwal hari ini, target & platform, variasi konten
+[8] Jadwal 7 hari     preview posting seminggu
+[9] Kontrol daemon    nyalakan / matikan / restart daemon
+[P] Setting platform  aktif/nonaktif Facebook, X, Threads
+[0] Keluar            daemon tetap berjalan di latar belakang
 ```
+
+Menu `[7]` menampilkan 4 halaman status lengkap (daemon, jadwal hari ini, target & platform, variasi konten). Menu `[9]` berisi aksi daemon: `[1]` nyalakan, `[2]` matikan, `[3]` restart, `[0]` kembali. Sebelum mematikan, panel memverifikasi bahwa PID di `data/daemon.pid` benar-benar proses `daemon.js`; PID asing tidak disentuh. Menyalakan daemon saat sudah aktif tidak menjalankan proses kedua.
+
+Perubahan platform lewat `[P]` langsung ditulis ke `settings.json` dan berlaku setelah daemon di-restart (`[9]` → `[3]`). Keluar lewat `[0]` tidak mematikan daemon.
 
 <table>
   <tr>
@@ -159,13 +166,9 @@ Mode utama Archie-Post adalah **daemon latar belakang**. Ia bangun sendiri tiap 
 
 ## 🕹️ Mode Manual
 
-Untuk posting manual (misal ke grup Facebook yang tidak dipakai daemon), jalankan:
+Untuk posting manual (misal ke grup Facebook yang tidak dipakai daemon), buka `ARCHIE-POST.bat` lalu pilih `[1] Post` (atau jalankan `npm start`). Alurnya interaktif: pilih platform (checklist) → target FB (jika ada) → audiens → teks otomatis (rotasi paling jarang) → **layar review** (preview HTML dibuka di browser: caption + chip topic + gambar persis yang akan dikirim) → pilih mode **jendela / headless** → `Enter` untuk Post. Semua post berjalan berurutan dalam satu jendela Chrome.
 
-```
-ARCHIE-POST.bat        atau        npm start
-```
-
-Alurnya interaktif: pilih platform (checklist) → target FB (jika ada) → audiens → teks otomatis (rotasi paling jarang) → **layar review** (preview HTML dibuka di browser: caption + chip topic + gambar persis yang akan dikirim) → pilih mode **jendela / headless** → `Enter` untuk Post. Semua post berjalan berurutan dalam satu jendela Chrome.
+Posting manual memakai `imageSets.default` di `settings.json` (`images/template/01-homepage.jpg`), sedangkan daemon memakai gambar per layanan di `images/<layanan>/`. Ganti gambar default itu kalau posting manual juga ingin memakai foto promo baru.
 
 **Uji cepat tanpa menu** (untuk debugging):
 
@@ -205,7 +208,7 @@ $setting = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) `
 Register-ScheduledTask -TaskName "ArchiePost-Daemon" -Action $action -Trigger $trigger -Settings $setting -Force
 ```
 
-6. **Mulai.** Jalankan `KONTROL-ARCHIE.bat` → `[4]` (atau `schtasks /Run /TN "ArchiePost-Daemon"`).
+6. **Mulai.** Jalankan `ARCHIE-POST.bat` → `[9]` → `[1]` (atau `schtasks /Run /TN "ArchiePost-Daemon"`).
 
 ---
 
@@ -214,9 +217,8 @@ Register-ScheduledTask -TaskName "ArchiePost-Daemon" -Action $action -Trigger $t
 ```
 Archie-Post/
 ├─ daemon.js                 # loop utama daemon (jadwal → runSlot → state)
-├─ start.js                  # mode manual interaktif
-├─ KONTROL-ARCHIE.bat        # panel kontrol harian
-├─ ARCHIE-POST.bat           # shortcut mode manual
+├─ start.js                  # panel V2 interaktif (brand, boot, kontrol daemon, posting manual)
+├─ ARCHIE-POST.bat           # peluncur panel kontrol V2 (hero + logo, animasi, cek akun)
 ├─ settings.json             # konfigurasi (platform, layanan, daemon)
 ├─ content/                  # bank teks: <layanan>/<platform>/<audiens>.txt (15 blok)
 ├─ images/                   # 1 gambar per layanan (+ archive)
@@ -260,7 +262,8 @@ X_PASSWORD=        FB_PASSWORD=        THREADS_PASSWORD=
 | `node daemon.js` | Mulai bekerja (headless). |
 | `npm run check` | Cek isi konten, rotasi, gambar, Chrome (tanpa browser). |
 | `npm run plan` | Simulasi rotasi teks. |
-| `node lib/control-menu.js status2` | Jadwal hari ini + daemon (juga `status3`, `jadwal 7`, `riwayat 20`). |
+| `node lib/control-menu.js status` | 4 halaman status (juga `status2`, `status3`, `status4`, `jadwal 7`, `riwayat 20`). |
+| `node tools/test-panel.js` | Uji panel V2 tanpa menyentuh daemon (menu diantrikan lewat `readline-sync`). |
 | `node lib/platform-setting.js toggle threads` | Aktif/nonaktif platform. |
 | `node tools/import-content.js --dir <folder> --apply` | Impor teks baru ke bank konten. |
 | `node tools/test-schedule.js` | Uji urutan slot, cooldown, pergantian reseller/buyer. |
@@ -276,7 +279,7 @@ X_PASSWORD=        FB_PASSWORD=        THREADS_PASSWORD=
 | Daemon mati setelah selesai satu slot | Cek `logs/daemon.log` baris `daemon berhenti: ...`. Verifikasi sintaks `node --check daemon.js`. |
 | Slot tidak jalan padahal waktunya sudah lewat | Laptop mati saat slot → slot dilewati (grace 50 menit). Cek `node lib/control-menu.js status2`. |
 | Topic Threads gagal dipasang | Topic wajib (`topicRequired: true`). Set `false` kalau mau posting tanpa topic, atau cek selector di `lib/platforms/threads.js`. |
-| X tidak bisa login / kredensial ditolak | Sesi X habis atau akun dibatasi. Login ulang: `node tools/login-x-robust.js --assist`. Kalau akun kena batas platform, nonaktifkan via menu `[7]`. |
+| X tidak bisa login / kredensial ditolak | Sesi X habis atau akun dibatasi. Login ulang: `node tools/login-x-robust.js --assist`. Kalau akun kena batas platform, nonaktifkan via menu `[P]`. |
 | Gambar tidak ter-upload | Folder `images/<layanan>/` kosong → layanan dilewati. Taruh gambar, lalu `npm run check`. |
 
 ---
