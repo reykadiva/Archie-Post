@@ -129,7 +129,8 @@
     "graceMinutes": 50,
     "platforms": [
       "facebook",
-      "threads"
+      "threads",
+      "x"
     ],
     "facebookTypes": [
       "profile"

@@ -12,7 +12,7 @@
 
 **Archie-Post** adalah konsol posting otomatis multi-platform untuk **ArkPrem** ([arkprem.web.id](https://arkprem.web.id)): daemon 24 jam yang menulis posting ke **Facebook**, **Threads**, dan **X** memakai browser Chrome sendiri (via [Puppeteer Core](https://pptr.dev/)), dengan **jadwal harian yang diacak** supaya tidak terlihat seperti bot, **rotasi konten anti-repetisi**, dan **panel kontrol berbahasa Indonesia**.
 
-> ⚠️ **X nonaktif secara default** karena akun sempat dibatasi platform. Aktifkan kembali lewat menu `[7]` pada `KONTROL-ARCHIE.bat` saat akun sudah siap.
+> ✅ **X aktif kembali** memakai akun baru **@ArchieSolution**. Kalau suatu saat sesi X habis, jalankan `node tools/login-x-robust.js --assist` untuk login ulang (selesaikan OTP/captcha di jendela kalau muncul).
 
 ---
 
@@ -21,7 +21,7 @@
 | Fitur | Detail |
 | --- | --- |
 | 🎲 **Jadwal acak anti-deteksi** | 4 slot/hari (termasuk akhir pekan), jam berbeda setiap hari, deterministik per tanggal, jendela berbobot 08:00–23:00 WIB, jeda minimum 90 menit, jitter ±5–25 menit. **Bukan** interval tetap. |
-| 🧩 **3 platform, 1 profil Chrome** | Facebook (Profil pribadi; grup tersedia di mode manual), Threads (topic `zona uang` wajib + verifikasi chip), X (opsional). Sesi persisten di `profiles/chrome` — tidak perlu login ulang. |
+| 🧩 **3 platform, 1 profil Chrome** | Facebook (Profil pribadi; grup tersedia di mode manual), Threads (topic `zona uang` wajib + verifikasi chip), X (akun `@ArchieSolution`). Sesi persisten di `profiles/chrome` — tidak perlu login ulang. |
 | 📝 **225 blok konten** | 4 layanan × 15 variasi per layanan/platform/audiens. Rotasi memilih teks yang **paling jarang dipakai**, audiens `reseller` ⇄ `buyer` bergantian harian. |
 | ⚙️ **Headless daemon + Task Scheduler** | Jalan saat login Windows, restart otomatis 3×, lock pid anti-dobel, heartbeat 5 menit, tanpa jendela cmd. |
 | 🖥️ **Kontrol 1 klik** | `KONTROL-ARCHIE.bat`: 4 halaman status, jadwal 7 hari, riwayat 20 post, start/stop/restart, toggle platform. |
@@ -126,7 +126,7 @@ Mode utama Archie-Post adalah **daemon latar belakang**. Ia bangun sendiri tiap 
 | --- | --- | --- |
 | `headless` | Chrome jalan tanpa jendela | `true` |
 | `graceMinutes` | Toleransi telat; lewat dari ini slot dilewati | `50` |
-| `platforms` | Platform yang dipakai daemon | `["facebook","threads"]` |
+| `platforms` | Platform yang dipakai daemon | `["facebook","threads","x"]` |
 | `facebookTypes` | Jenis target FB (`["profile"]` = hanya profil) | `["profile"]` |
 | `retryLimit` | Percobaan ulang per platform | `3` |
 | `restMinutes` | Istirahat platform saat error internal | `120` |
@@ -276,7 +276,7 @@ X_PASSWORD=        FB_PASSWORD=        THREADS_PASSWORD=
 | Daemon mati setelah selesai satu slot | Cek `logs/daemon.log` baris `daemon berhenti: ...`. Verifikasi sintaks `node --check daemon.js`. |
 | Slot tidak jalan padahal waktunya sudah lewat | Laptop mati saat slot → slot dilewati (grace 50 menit). Cek `node lib/control-menu.js status2`. |
 | Topic Threads gagal dipasang | Topic wajib (`topicRequired: true`). Set `false` kalau mau posting tanpa topic, atau cek selector di `lib/platforms/threads.js`. |
-| X membalas 403 / tidak bisa login | Akun dibatasi platform. Nonaktifkan via menu `[7]` sampai siap. |
+| X tidak bisa login / kredensial ditolak | Sesi X habis atau akun dibatasi. Login ulang: `node tools/login-x-robust.js --assist`. Kalau akun kena batas platform, nonaktifkan via menu `[7]`. |
 | Gambar tidak ter-upload | Folder `images/<layanan>/` kosong → layanan dilewati. Taruh gambar, lalu `npm run check`. |
 
 ---
