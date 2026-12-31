@@ -15,6 +15,7 @@ const RETRYABLE = new Set(['SELECTOR', 'TEXT_LOST', 'ERROR', 'TIMEOUT', 'UPLOAD'
 // Kalau platform membalas error internalnya sendiri, hentikan platform itu beberapa saat.
 const REST_CODES = new Set(['UPLOAD', 'FB_QUERY']);
 const LOCK_FILE = path.join(paths.data, 'daemon.pid');
+const CATCH_UP_NEXT_MIN = schedule.CATCH_UP_NEXT_MIN;
 
 // Cegah dua daemon jalan bareng: itu bakal posting dobel di slot yang sama.
 // Detak (heartbeat) dipakai karena Windows bisa memakai ulang nomor pid proses yang sudah mati.
@@ -155,14 +156,6 @@ function restPlatform(state, platform, minutes, reason) {
 }
 
 async function runSlot(config, state, slot, daemon) {
-  const now = Date.now();
-  const late = now - slot.slotStart;
-
-  if (late > daemon.graceMinutes * 60000) {
-    log(`slot ${slot.service.label} / ${slot.audience} terlewat ${Math.round(late / 60000)} menit, dilewati (tidak ditumpuk)`);
-    return { skipped: 'LATE' };
-  }
-
   log(`=== ${slot.service.label} / ${slot.audience} -> ${daemon.platforms.join(', ')} ===`);
   const summary = { posted: 0, failed: 0, skipped: 0 };
 
@@ -246,6 +239,37 @@ async function runSlot(config, state, slot, daemon) {
   return summary;
 }
 
+/**
+ * Keputusan daemon untuk satu iterasi:
+ * - run  : jalankan slot (masih dalam grace, atau slot terlewat yang boleh dikejar).
+ * - skip : slot terlewat dilewati karena slot berikutnya <= 90 menit lagi.
+ * - wait : tidak ada slot yang perlu dijalankan, tunggu slot berikutnya.
+ */
+function daemonDecision(config, now, state, daemon) {
+  const last = schedule.lastStarted(config, now);
+  if (!last) return { action: 'wait', next: schedule.nextSlot(config, now) };
+
+  const key = new Date(last.slotStart).toISOString();
+  const lateMin = Math.round(last.lateByMs / 60000);
+  const withinGrace = last.lateByMs <= (daemon.graceMinutes || 20) * 60000;
+
+  if (state.daemon && state.daemon.lastSlot === key) {
+    return { action: 'wait', key, next: schedule.nextSlot(config, now) };
+  }
+
+  if (withinGrace) {
+    return { action: 'run', slot: last, key, lateMin, next: schedule.nextSlot(config, now) };
+  }
+
+  const next = schedule.nextSlot(config, now);
+  const nextInMs = next ? next.at - now : Infinity;
+  const nextInMin = next ? Math.round(nextInMs / 60000) : Infinity;
+  if (nextInMs <= CATCH_UP_NEXT_MIN * 60000) {
+    return { action: 'skip', slot: last, key, lateMin, nextInMin, next };
+  }
+  return { action: 'run', slot: last, key, lateMin, nextInMin, next };
+}
+
 async function run({ dry = false, hours = 24 } = {}) {
   const config = settingsLoader.load();
   // Daemon tidak boleh meninggalkan Chrome terbuka: jendela sisa bikin profil terkunci
@@ -281,27 +305,33 @@ async function run({ dry = false, hours = 24 } = {}) {
   for (;;) {
     heartbeat();
     const now = Date.now();
-    const slot = schedule.at(config, now);
+    const decision = daemonDecision(config, now, state, daemon);
 
-    if (slot.kind === 'waiting') {
-      const wait = slot.nextStart - now;
-      const nextLabel = `${slot.nextService.label}/${slot.nextAudience}`;
-      log(`menunggu slot berikutnya: ${schedule.label(slot.nextStart)} ${nextLabel} (${Math.ceil(wait / 60000)} menit)`);
-      await sleep(Math.min(wait, 60000));
-      continue;
-    }
-
-    if (slot.kind !== 'slot') {
-      log(`slot unknown kind: ${slot.kind}`);
-      await sleep(60000);
-      continue;
-    }
-
-    const key = new Date(slot.slotStart).toISOString();
-    if (state.daemon.lastSlot === key) {
-      const wait = (slot.nextStart || now + 60000) - now;
+    if (decision.action === 'wait') {
+      const next = decision.next || { at: now + 60000 };
+      const wait = Math.max(0, next.at - now);
+      const nextLabel = decision.next ? `${decision.next.service.label}/${decision.next.audience}` : 'slot berikutnya';
+      log(`menunggu slot berikutnya: ${schedule.label(next.at)} ${nextLabel} (${Math.ceil(wait / 60000)} menit)`);
       await sleep(Math.min(Math.max(wait, 5000), 60000));
       continue;
+    }
+
+    if (decision.action === 'skip') {
+      log(
+        `slot ${decision.slot.service.label} / ${decision.slot.audience} terlewat ${decision.lateMin} menit, dilewati: slot berikutnya ${decision.nextInMin} menit lagi (<= ${CATCH_UP_NEXT_MIN})`,
+      );
+      state.daemon = state.daemon || {};
+      state.daemon.lastSlot = decision.key;
+      stateStore.save(state);
+      const next = decision.next || { at: now + 60000 };
+      await sleep(Math.min(Math.max(next.at - now, 5000), 60000));
+      continue;
+    }
+
+    const slot = decision.slot;
+    const key = decision.key;
+    if (decision.lateMin > (daemon.graceMinutes || 20)) {
+      log(`slot ${slot.service.label} / ${slot.audience} terlewat ${decision.lateMin} menit, dikejar (slot berikutnya ${decision.nextInMin} menit lagi)`);
     }
 
     await runSlot(config, state, slot, daemon);
@@ -327,4 +357,16 @@ if (require.main === module) {
   });
 }
 
-module.exports = { run, printPlan, runSlot, daemonConfig, acquireLock, heartbeat, readLock, LOCK_FILE, LOCK_TTL_MS };
+module.exports = {
+  run,
+  printPlan,
+  runSlot,
+  daemonConfig,
+  acquireLock,
+  heartbeat,
+  readLock,
+  daemonDecision,
+  LOCK_FILE,
+  LOCK_TTL_MS,
+  CATCH_UP_NEXT_MIN: schedule.CATCH_UP_NEXT_MIN,
+};

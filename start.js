@@ -172,10 +172,18 @@ function showStatus(config, state, { wait = true } = {}) {
   else if (lock.stale) ui.warn(`pid ${lock.pid} masih tercatat tapi detaknya basi, kemungkinan sudah mati`);
   else ui.fail('tidak jalan');
 
-  if (phase.kind === 'cooldown') {
-    console.log(`  sekarang   : cooldown, ${Math.round(phase.cooldownLeftMs / 60000)} menit lagi`);
-  } else {
+  if (phase.kind === 'slot') {
     console.log(`  sekarang   : slot ${phase.service.label} / ${phase.audience}, telat ${Math.round(phase.lateByMs / 60000)} menit`);
+  } else {
+    console.log('  sekarang   : tidak ada slot berjalan (menunggu jadwal berikutnya)');
+  }
+
+  if (summary.catchUp) {
+    const cu = summary.catchUp;
+    const note = cu.willRun
+      ? `akan dikejar (slot berikutnya ${cu.nextInMin} menit lagi, > ${summary.catchUpNextMin} menit)`
+      : `dilewati (slot berikutnya ${cu.nextInMin} menit lagi, <= ${summary.catchUpNextMin} menit)`;
+    console.log(`  terlewat    : ${cu.service.label} / ${cu.audience} · ${cu.lateMin} menit · ${note}`);
   }
 
   if (summary.nextService) {

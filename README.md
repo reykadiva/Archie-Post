@@ -25,7 +25,7 @@
 | 📝 **225 blok konten** | 4 layanan × 15 variasi per layanan/platform/audiens. Rotasi memilih teks yang **paling jarang dipakai**, audiens `reseller` ⇄ `buyer` bergantian harian. |
 | ⚙️ **Headless daemon + Task Scheduler** | Jalan saat login Windows, restart otomatis 3×, lock pid anti-dobel, heartbeat 5 menit, tanpa jendela cmd. |
 | 🖥️ **Kontrol 1 klik (V2)** | `ARCHIE-POST.bat`: hero ARCHIE + logo, animasi loading, cek akun, posting manual, plus 4 halaman status, jadwal 7 hari, riwayat 20 post, start/stop/restart daemon, toggle platform. |
-| 🛡️ **Aman & manusiawi** | Toleransi telat 50 menit (slot yang terlewat dilewati, tidak ditumpuk), retry 3×, istirahat 120 menit saat platform membalas error, delay ketik diacak (humanize). |
+| 🛡️ **Aman & manusiawi** | Slot telat ≤ 50 menit langsung jalan; slot terlewat dikejar berapa pun lamanya selama slot berikutnya masih > 90 menit lagi (kalau ≤ 90 menit, slot terlewat dilewati). Retry 3×, istirahat 120 menit saat platform error, delay ketik diacak. |
 | 🖼️ **Audit visual** | Screenshot sebelum/sesudah tiap post di `diagnostics/`. |
 
 ---
@@ -73,7 +73,15 @@ Daemon **tidak** memakai interval tetap. Setiap hari, `lib/schedule.js` membangk
 | Sore | 15:00 – 19:00 | 25% |
 | Malam | 19:00 – 23:00 | 20% |
 
-Volume **tetap 4 slot per hari, termasuk akhir pekan** (tidak dikurangi). Slot yang telat lebih dari `daemon.graceMinutes` (default 50 menit) saat laptop mati **dilewati**, bukan ditumpuk ke slot berikutnya.
+Volume **tetap 4 slot per hari, termasuk akhir pekan** (tidak dikurangi). Aturan slot terlewat (misal laptop mati/tidur atau daemon baru nyala):
+
+1. **Telat ≤ `daemon.graceMinutes` (50 menit)** → slot dijalankan seperti biasa.
+2. **Telat > 50 menit** → lihat slot jadwal berikutnya:
+   - Slot berikutnya datang **dalam 1 jam 30 menit (≤ 90 menit)** → slot yang terlewat **dilewati** (tidak ditumpuk dengan slot berikutnya).
+   - Slot berikutnya **tidak ada dalam 1 jam 30 menit (> 90 menit)** → slot yang terlewat **dikejar dan diposting berapa pun lamanya keterlambatan**.
+3. Slot yang sudah diproses (tercatat di `state.daemon.lastSlot`) tidak diulang.
+
+Angka 90 menit adalah konstanta `CATCH_UP_NEXT_MIN` di `lib/schedule.js`; log daemon mencatat alasannya (`dikejar (slot berikutnya N menit lagi)` / `dilewati: slot berikutnya N menit lagi (<= 90)`).
 
 ![Jadwal 7 hari](docs/screenshots/kontrol-7hari.png)
 
@@ -125,7 +133,7 @@ Mode utama Archie-Post adalah **daemon latar belakang**. Ia bangun sendiri tiap 
 | Kunci `settings.json` → `daemon` | Arti | Default |
 | --- | --- | --- |
 | `headless` | Chrome jalan tanpa jendela | `true` |
-| `graceMinutes` | Toleransi telat; lewat dari ini slot dilewati | `50` |
+| `graceMinutes` | Batas slot masih dianggap on-time; lewat dari ini slot terlewat ikut aturan kejar (≤ 90 menit ke slot depan = dilewati, > 90 menit = dikejar) | `50` |
 | `platforms` | Platform yang dipakai daemon | `["facebook","threads","x"]` |
 | `facebookTypes` | Jenis target FB (`["profile"]` = hanya profil) | `["profile"]` |
 | `retryLimit` | Percobaan ulang per platform | `3` |
@@ -273,6 +281,7 @@ X_PASSWORD=        FB_PASSWORD=        THREADS_PASSWORD=
 | `node lib/platform-setting.js toggle threads` | Aktif/nonaktif platform. |
 | `node tools/import-content.js --dir <folder> --apply` | Impor teks baru ke bank konten. |
 | `node tools/test-schedule.js` | Uji urutan slot, cooldown, pergantian reseller/buyer. |
+| `node tools/test-catchup.js` | Uji aturan slot terlewat: on-time, telat ≤ 50 menit, kejar > 90 menit, lewati ≤ 90 menit, batas persis 90 menit, slot yang sudah diproses. |
 | `node tools/test-retry.js` | Uji kebijakan ulang saat post gagal. |
 
 ---
@@ -283,7 +292,7 @@ X_PASSWORD=        FB_PASSWORD=        THREADS_PASSWORD=
 | --- | --- |
 | `Profil Chrome Archie sedang dipakai proses lain` | Ada Chrome/jendela lain memakai `profiles/chrome`. Tutup semua jendela itu, lalu jalankan lagi. |
 | Daemon mati setelah selesai satu slot | Cek `logs/daemon.log` baris `daemon berhenti: ...`. Verifikasi sintaks `node --check daemon.js`. |
-| Slot tidak jalan padahal waktunya sudah lewat | Laptop mati saat slot → slot dilewati (grace 50 menit). Cek `node lib/control-menu.js status2`. |
+| Slot yang terlewat tidak jalan | Slot terlewat dilewati kalau slot berikutnya ≤ 90 menit lagi, atau slot sudah tercatat diproses. Kalau slot berikutnya > 90 menit lagi, slot terlewat dikejar otomatis. Lihat log `logs/daemon.log` (`dikejar` / `dilewati: slot berikutnya ...`). |
 | Topic Threads gagal dipasang | Topic wajib (`topicRequired: true`). Set `false` kalau mau posting tanpa topic, atau cek selector di `lib/platforms/threads.js`. |
 | X tidak bisa login / kredensial ditolak | Sesi X habis atau akun dibatasi. Login ulang: `node tools/login-x-robust.js --assist`. Kalau akun kena batas platform, nonaktifkan via menu `[P]`. |
 | Gambar tidak ter-upload | Folder `images/<layanan>/` kosong → layanan dilewati. Taruh gambar, lalu `npm run check`. |
