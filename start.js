@@ -78,7 +78,7 @@ function waitHuman(message) {
 
 function renderMenu() {
   const rows = [
-    ['1', 'Post', 'pilih platform/target lalu kirim sekaligus'],
+    ['1', 'Post', 'pilih platform, template promosi + gambar, lalu kirim'],
     ['2', 'Cek + login', 'buka Chrome, cek sesi, login otomatis kalau habis'],
     ['3', 'Statistik', 'pemakaian teks per platform'],
     ['4', 'Riwayat', '20 post terakhir'],
@@ -434,10 +434,14 @@ function planPreview(config, state) {
       console.log(`    ${ui.C.dim}${head.slice(0, 80)}${ui.C.reset}`);
     }
   }
-  const files = imagesLib.resolveSet(config, 'default');
-  const check = imagesLib.check(files);
   ui.rule('-');
-  console.log(`  gambar: ${check.ok ? check.sizes.map((s) => `${path.basename(s.file)} ${s.kb}KB`).join(' + ') : 'TIDAK LENGKAP'}`);
+  console.log('  gambar template per layanan:');
+  for (const service of services.list(config)) {
+    const files = services.imageFiles(service);
+    const check = imagesLib.check(files);
+    const label = check.ok ? check.sizes.map((s) => `${path.basename(s.file)} ${s.kb}KB`).join(' + ') : 'KOSONG';
+    console.log(`    ${service.label || service.id}: ${label}`);
+  }
   ui.rule();
 }
 

@@ -4,7 +4,8 @@ const path = require('path');
 const answers = [
   ['x', 'threads', 'facebook'],
   ['0', '1'],
-  'reseller',
+  'topup-game',
+  'umum',
 ];
 const decisions = ['run'];
 
@@ -21,6 +22,7 @@ require.cache[selectPath] = {
 
 const settings = require('../lib/settings');
 const stateStore = require('../lib/state');
+const services = require('../lib/services');
 const batch = require('../lib/batch');
 
 (async () => {
@@ -39,8 +41,21 @@ const batch = require('../lib/batch');
   }
 
   console.log(`jumlah job: ${result.jobs.length}`);
-  for (const job of result.jobs) console.log(`  ${job.label} -> teks #${job.textId}`);
-  process.exitCode = result.jobs.length === 4 ? 0 : 1;
+  for (const job of result.jobs) {
+    console.log(`  ${job.label} -> ${job.service} teks #${job.textId} · ${job.images.map((f) => path.basename(f)).join(' + ')}`);
+  }
+  const service = services.byId(config, 'topup-game');
+  const expected = services.imageFiles(service);
+  const ok =
+    result.jobs.length === 4 &&
+    result.jobs.every(
+      (job) =>
+        job.service === 'topup-game' &&
+        job.spec === 'topup-game/umum' &&
+        job.images.length === expected.length &&
+        job.images[0] === expected[0]
+    );
+  process.exitCode = ok ? 0 : 1;
 })().catch((err) => {
   console.error(err.message);
   process.exit(1);

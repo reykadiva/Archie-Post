@@ -50,7 +50,7 @@ lib/schedule.js + lib/prng.js ─▶ daemon.js ───┘                     
 | `lib/platforms/*.js` | Selector & alur spesifik per platform (Facebook, Threads, X). |
 | `lib/rotate.js` + `lib/content.js` + `lib/services.js` | Rotasi teks paling jarang dipakai dan bank konten. |
 | `lib/control-menu.js` + `lib/platform-setting.js` | Render status/jadwal/riwayat dan toggle platform (dipanggil dari panel `ARCHIE-POST.bat` V2). |
-| `start.js` + `lib/boot.js` + `lib/batch.js` | Panel V2: hero + animasi loading + cek akun, kontrol daemon, dan posting manual interaktif (pilih platform/target/audiens). |
+| `start.js` + `lib/boot.js` + `lib/batch.js` | Panel V2: hero + animasi loading + cek akun, kontrol daemon, dan posting manual interaktif (pilih platform/target, template promosi + gambar, audiens). |
 
 ---
 
@@ -138,7 +138,7 @@ Mode utama Archie-Post adalah **daemon latar belakang**. Ia bangun sendiri tiap 
 `ARCHIE-POST.bat` adalah satu-satunya pintu masuk — klik dua kali, pilih angka, selesai. Panel V2 memakai hero brand **ARCHIE** + logo, animasi loading, dan pengecekan akun (Chrome, konten, gambar template, kredensial `.env`, riwayat hari ini, sesi platform) seperti konsol manual lama, lalu menampilkan menu sederhana berbahasa Indonesia, berwarna, dan dipaginasi.
 
 ```
-[1] Post              pilih beberapa platform/target lalu kirim sekaligus
+[1] Post              pilih platform (multi-select), template promosi + gambar, lalu kirim
 [2] Cek + login       buka Chrome, cek sesi, login otomatis kalau habis
 [3] Statistik         pemakaian teks per platform
 [4] Riwayat           20 post terakhir
@@ -166,9 +166,15 @@ Perubahan platform lewat `[P]` langsung ditulis ke `settings.json` dan berlaku s
 
 ## 🕹️ Mode Manual
 
-Untuk posting manual (misal ke grup Facebook yang tidak dipakai daemon), buka `ARCHIE-POST.bat` lalu pilih `[1] Post` (atau jalankan `npm start`). Alurnya interaktif: pilih platform (checklist) → target FB (jika ada) → audiens → teks otomatis (rotasi paling jarang) → **layar review** (preview HTML dibuka di browser: caption + chip topic + gambar persis yang akan dikirim) → pilih mode **jendela / headless** → `Enter` untuk Post. Semua post berjalan berurutan dalam satu jendela Chrome.
+Untuk posting manual (misal ke grup Facebook yang tidak dipakai daemon), buka `ARCHIE-POST.bat` lalu pilih `[1] Post` (atau jalankan `npm start`). Alurnya interaktif:
 
-Posting manual memakai `imageSets.default` di `settings.json` (`images/template/01-homepage.jpg`), sedangkan daemon memakai gambar per layanan di `images/<layanan>/`. Ganti gambar default itu kalau posting manual juga ingin memakai foto promo baru.
+1. **Pilih platform** — checklist multi-select (spasi = centang, `a` = semua, Enter = lanjut). Facebook boleh lebih dari satu target.
+2. **Pilih target Facebook** (hanya kalau Facebook dicentang) — profil/grup yang dikehendaki.
+3. **Pilih template promosi** — 4 layanan: Aplikasi Premium, Top Up Game, Bot WA & Telegram, Sosmed Booster. Daftar menampilkan audiens dan nama file gambar masing-masing; gambar yang dipakai adalah isi `images/<layanan>/` milik template itu (`services.imageFiles`).
+4. **Pilih audiens** milik template tersebut (misal Aplikasi Premium: `reseller` / `buyer`; layanan lain: `umum`).
+5. Teks otomatis (rotasi paling jarang, per `layanan/audiens`) → **layar review** menampilkan layanan, teks #, jumlah + nama gambar yang akan dikirim → preview HTML di browser (caption + chip topic + gambar persis) → pilih mode **jendela / headless** → `Enter` untuk Post. Semua post berjalan berurutan dalam satu jendela Chrome.
+
+Posting manual memakai gambar dari template promosi yang dipilih (`images/<layanan>/`), sama seperti daemon. `imageSets.default` (`images/template/01-homepage.jpg`) tinggal cadangan untuk job lama yang tidak membawa daftar gambar.
 
 **Uji cepat tanpa menu** (untuk debugging):
 

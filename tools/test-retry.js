@@ -24,6 +24,11 @@ require.cache[postflowPath] = {
   },
 };
 
+// Uji ini memakai state asli untuk rotasi, tapi tidak boleh menulis balik ke data/state.json.
+const stateModulePath = require.resolve('../lib/state');
+const realState = require(stateModulePath);
+require.cache[stateModulePath].exports = { ...realState, save: () => {} };
+
 const settings = require('../lib/settings');
 const stateStore = require('../lib/state');
 const batch = require('../lib/batch');
